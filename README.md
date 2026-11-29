@@ -9,11 +9,24 @@ Projekt zaczynał na ATtiny2313 + SIM800L (inspiracja:
 [mcore1976/gpstracker](https://github.com/mcore1976/gpstracker)) — historia migracji
 w gicie; stare programy ATtiny zostały jako referencja.
 
-- **Plan projektu i kamienie milowe:** [docs/PLAN.md](docs/PLAN.md)
-- **Projekt układu (połączenia, zasilanie, BOM):** [docs/SCHEMAT.md](docs/SCHEMAT.md)
+- **Plan projektu: fazy F0–F7 z deliverables:** [docs/PLAN.md](docs/PLAN.md)
+- **Projekt układu (schemat poglądowy, połączenia, zasilanie, BOM):**
+  [docs/SCHEMAT.md](docs/SCHEMAT.md)
 - Środowisko (kompilacja `avr-build` + avrdude/linuxgpio na RPi):
   [kma-avr-env](https://github.com/krzycuh/kma-avr-env) — wymaga rozszerzenia
   o `-mmcu=atmega328p` / `-p m328p`
+
+## Moduły wielokrotnego użytku (`avr-app/lib/`)
+
+Firmware jest złożony z nagłówkowych modułów — aplikacja ustawia `#define`-y
+konfiguracyjne i włącza potrzebne nagłówki (zgodnie z jednoplikowym `avr-build`):
+
+- `lib/uart.h` — UART0 z odbiorem z timeoutem (~5 s, flaga `rxOk`)
+- `lib/delay.h` — `delaySec()` niezależny od timerów (dokładny @ 1 MHz)
+- `lib/at.h` — warstwa komend AT: `readLine()`, `waitFor_P()`, szukanie wzorców
+- `lib/sim7000.h` — sterownik SIM7000E: PWRKEY, PIN, attach, GNSS, klient HTTP
+
+Tabela zależności i pomysły reużycia: [docs/PLAN.md](docs/PLAN.md) → „Moduły".
 
 ## Programy AVR (`avr-app/`)
 
