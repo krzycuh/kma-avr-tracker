@@ -5,6 +5,57 @@ zasilanie modułu, gniazdo SIM, anteny i poziomy logiczne — my projektujemy ty
 AVR i połączenia. Konwerter poziomów HAT-a zostawiamy w domyślnym trybie **3,3 V**
 i całą logikę (AVR, RPi) prowadzimy w 3,3 V.
 
+## 0. Schemat poglądowy (wersja docelowa)
+
+```mermaid
+flowchart LR
+    subgraph ZAS[Zasilanie]
+        PSU[5V ≥ 2A<br/>powerbank / zasilacz]
+        LDO[stabilizator 3,3V<br/>AMS1117]
+        PSU --> LDO
+    end
+
+    subgraph AVR[ATmega328P @ 1 MHz, 3,3V]
+        PD0[PD0 RXD]
+        PD1[PD1 TXD]
+        PD4[PD4]
+        PD3[PD3 → LED statusu]
+    end
+
+    subgraph HAT[SIM7000E HAT Waveshare]
+        TXD[TXD]
+        RXD[RXD]
+        PWR[PWR]
+        SIMC[gniazdo SIM<br/>+ przetwornica<br/>+ konwerter 3,3V]
+    end
+
+    PSU -->|5V| HAT
+    LDO -->|3,3V| AVR
+    TXD --> PD0
+    PD1 --> RXD
+    PD4 -->|impuls włączający| PWR
+    HAT ===|antena LTE| NET((sieć LTE-M /<br/>NB-IoT / 2G))
+    SAT((satelity GNSS)) -.->|antena GPS| HAT
+    NET --> SRV[serwer REST<br/>location-server.py<br/>pozycje.csv]
+```
+
+Do tego wspólna masa: AVR ↔ HAT ↔ zasilanie. Szczegóły pin-po-pinie niżej.
+
+## 0a. Co się zmieniło względem pierwotnego schematu (ATtiny2313 + SIM800L)
+
+Odniesienie: schemat referencyjny mcore1976, od którego projekt startował
+(ATtiny + SIM800L + sekcja zasilania na diodach).
+
+| Element pierwotnego schematu | Teraz |
+|---|---|
+| sekcja zasilania: 6×1N4007 + LM7805 + 2×1000 µF (obniżanie do ~4,4 V dla SIM800L) | **znika w całości** — HAT ma własną przetwornicę i kondensatory; podajesz proste 5 V |
+| SIM800L (goły moduł, 2G, bez GPS) | SIM7000E na HAT (LTE-M/NB-IoT/2G + prawdziwy GNSS) |
+| ATtiny2313 (RXD=2, TXD=3, INT0=6) | ATmega328P (RXD=2, TXD=3 — zbieżność numerów to przypadek, inny układ!) |
+| linia RING→INT0 (budzenie dzwonkiem) | **znika** — nie czekamy na dzwonek; dochodzi linia **PD4→PWR** (włączanie modułu) |
+| kondensator 100 nF przy MCU | zostaje (plus drugi na AVCC) |
+| 3×AA / powerbank / 12 V wprost na moduł | 5 V ≥ 2 A na HAT + stabilizator 3,3 V na AVR |
+| karta SIM bez PIN / PIN 1111 | bez zmian |
+
 ## 1. Wykorzystane piny ATmega328P (DIP-28)
 
 ```
@@ -88,7 +139,7 @@ i całą logikę (AVR, RPi) prowadzimy w 3,3 V.
 - Karta SIM z **wyłączonym PIN-em** (albo PIN 1111 — patrz `SIM_PIN` w `gps-tracker.c`);
   antena GPS musi „widzieć niebo" (okno/deska rozdzielcza).
 
-## 3. Stanowisko testowe M1–M2 (RPi jako symulator SIM7000E)
+## 3. Stanowisko testowe F1–F2 (RPi jako symulator SIM7000E)
 
 To samo okablowanie, którego używałeś przy ATtiny — zmienia się tylko numeracja
 fizycznych pinów układu:
@@ -108,12 +159,12 @@ Uruchomienie: `python3 uart-test/sim7000-simulator.py`. Pamiętaj o zwolnieniu p
 `/dev/ttyS0` (konsola szeregowa RPi wyłączona). Programowanie i symulator działają
 naprzemiennie bez przepinania.
 
-## 4. Nauka HAT-a bez AVR (M4) i podsłuch (debug w M5)
+## 4. Nauka HAT-a bez AVR (F4) i podsłuch (debug w F5)
 
-- **M4:** HAT łączysz po USB (kabel w zestawie) z RPi/laptopem — zgłosi się jako
+- **F4:** HAT łączysz po USB (kabel w zestawie) z RPi/laptopem — zgłosi się jako
   kilka portów szeregowych; komendy AT wydajesz przez `minicom` na porcie AT modemu.
   Zasilanie HAT-a nadal z 5 V (sam USB może nie udźwignąć szczytów transmisji).
-- **Debug M5:** podepnij **tylko RXD RPi (GPIO15)** do linii TXD AVR albo TXD HAT-a —
+- **Debug F5:** podepnij **tylko RXD RPi (GPIO15)** do linii TXD AVR albo TXD HAT-a —
   czytasz całą konwersację (`minicom -D /dev/ttyS0 -b 9600`). Wspólna masa wymagana;
   TXD RPi zostaw odłączone.
 
@@ -125,9 +176,9 @@ naprzemiennie bez przepinania.
 | ATmega328P (DIP-28) | 1 | ✅ na liście |
 | Karta SIM z pakietem danych | 1 | zwykły prepaid Orange OK; PIN wyłączony |
 | Zasilacz/ładowarka 5 V min. 2 A | 1 | do pracy HAT-a standalone |
-| Stabilizator 3,3 V (AMS1117 moduł) | 1 | zasilanie AVR poza RPi (M6); wcześniej 3,3 V z RPi |
+| Stabilizator 3,3 V (AMS1117 moduł) | 1 | zasilanie AVR poza RPi (F6); wcześniej 3,3 V z RPi |
 | Kondensatory 100 nF | 4 | odsprzęganie VCC/AVCC |
 | Rezystor 10 kΩ | 1–2 | pull-up RESET |
 | Rezystor 470 Ω + LED | 1–2 | dioda statusu |
 | Przewody dupont M-F | ~10 | goldpiny HAT-a ↔ płytka stykowa |
-| Podstawka DIP-28, płytka uniwersalna | 1+1 | dopiero na montaż docelowy (M7) |
+| Podstawka DIP-28, płytka uniwersalna | 1+1 | dopiero na montaż docelowy (F7) |
