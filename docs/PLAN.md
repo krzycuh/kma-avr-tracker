@@ -16,15 +16,21 @@ pokazać/przetestować. Fazy F1–F3 nie wymagają żadnego nowego sprzętu.
 | Faza | Deliverable | Sprzęt | Status |
 |---|---|---|---|
 | F0 | środowisko: `avr-build` + programowanie z RPi, echo UART na ATtiny | RPi + ATtiny2313 | ✅ |
-| F1 | moduły `lib/uart.h`+`lib/at.h` działające na ATmega328P (`at-test.c` miga po OK z symulatora) | + ATmega328P | ⬜ |
+| F1 | moduły `lib/uart.h`+`lib/at.h` działające na ATmega328P (`at-test.c` miga po OK z symulatora) | + ATmega328P | 🔶 (soft gotowy: `avr-build --mcu=`, czeka test na sprzęcie) |
 | F2 | pełny cykl trackera widoczny w symulatorze (raport z tokenem i pozycją) | jw. | ⬜ |
 | F3 | serwer REST przyjmujący raporty (curl → 200/403 + wpis CSV) | — (VPS/hosting) | ⬜ |
 | F4 | ręczny raport z prawdziwego modułu do serwera (minicom, bez AVR) | + SIM7000E HAT, karta SIM | ⬜ |
 | F5 | tracker end-to-end: AVR+HAT raportuje cyklicznie na serwer | jw. | ⬜ |
 | F6 | ≥24 h pracy na zasilaniu bateryjnym, zmierzony pobór prądu | + zasilanie | ⬜ |
 | F7 | HTTPS + montaż na płytce uniwersalnej + poprawna trasa z jazdy testowej | + płytka uniwersalna | ⬜ |
+| F8 | zasilanie z akumulatora Li-Po, ładowanie USB bez rozbierania | + step-up 5 V, (TP4056 i Li-Po są) | ⬜ |
+| F9 | docelowa płytka PCB z produkcji przechodząca testy prototypu | + produkcja PCB (JLCPCB/PCBWay) | ⬜ |
+| F10 | obudowa (druk 3D) + urządzenie zainstalowane docelowo | + druk 3D | ⬜ |
 
 ### F1. Moduły bazowe na ATmega328P
+
+*Wymagania: ATmega328P; zmergowany branch `claude/atmega328p-support` w kma-avr-env;
+stanowisko RPi jak przy ATtiny (ISP + UART + 3,3 V).*
 
 1. Rozszerz `avr-build` (repo [kma-avr-env](https://github.com/krzycuh/kma-avr-env))
    o wybór MCU: `-mmcu=atmega328p` (avr-gcc) i `-p m328p` (avrdude).
@@ -38,6 +44,8 @@ każdy przyszły projekt AVR⇄modem.
 
 ### F2. Pełny firmware na symulatorze
 
+*Wymagania: F1.*
+
 1. Wgraj `avr-app/gps-tracker.c` (do szybkich testów skróć `REPORT_INTERVAL_MIN` do 1).
 2. Obserwuj sekwencję startową (AT → ATE0 → IPR → CPIN? → CNMP/CMNB → CGNSPWR → CGATT?),
    potem odpytywanie `AT+CGNSINF` (symulator daje fix po 3 zapytaniach) i raport.
@@ -48,6 +56,9 @@ każdy przyszły projekt AVR⇄modem.
 
 ### F3. Serwer REST
 
+*Wymagania: maszyna osiągalna z publicznego internetu (niezależna od F1–F2,
+można robić równolegle).*
+
 1. Uruchom `server-test/location-server.py` na maszynie z publicznym adresem
    (VPS, darmowy tier chmury, domowy serwer z przekierowaniem portu; do pierwszych
    prób wystarczy [webhook.site](https://webhook.site)).
@@ -57,6 +68,9 @@ każdy przyszły projekt AVR⇄modem.
    zły token → `403`.
 
 ### F4. Prawdziwy moduł bez AVR
+
+*Wymagania: F3; karta SIM z pakietem danych (PIN wyłączony); HAT z antenami,
+antena GPS przy oknie; minicom po USB albo przez FTDI (zworka 3,3 V!).*
 
 1. Karta SIM (PIN wyłączony!) do HAT-a, obie anteny przykręcone, antena GPS przy oknie.
 2. HAT po USB do RPi/laptopa → `minicom` na porcie AT modemu.
@@ -69,6 +83,9 @@ każdy przyszły projekt AVR⇄modem.
 
 ### F5. Integracja
 
+*Wymagania: F2 + F4 (działający firmware + sprawdzony moduł; APN/URL/token
+wpisane do gps-tracker.c).*
+
 1. ATmega ↔ goldpiny HAT-a wg [SCHEMAT.md](SCHEMAT.md) §2 (UART na krzyż, PD4→PWR,
    wspólna masa; HAT z 5 V, AVR z 3,3 V).
 2. Wgraj `gps-tracker.c` z docelowym APN/URL-em/tokenem.
@@ -78,18 +95,72 @@ każdy przyszły projekt AVR⇄modem.
 
 ### F6. Zasilanie
 
+*Wymagania: F5; zasilacz/powerbank 5 V ≥2 A; stabilizator 3,3 V (AMS1117);
+multimetr.*
+
 1. Całość z powerbanka/akumulatora: HAT z 5 V ≥2 A, AVR przez stabilizator 3,3 V.
    (Li-Pol 3,7 V wymaga przetwornicy step-up do 5 V — patrz lista braków w zakupach.)
 2. Pomiar poboru prądu; oszczędzanie: `AT+CGNSPWR=0` między raportami, docelowo
    PSM/eDRX (`AT+CPSMS`). Dobierz `REPORT_INTERVAL_MIN`.
 3. ✔ **Kryterium:** ≥24 h pracy, równe odstępy wpisów w CSV (bez dziur = bez restartów).
 
-### F7. HTTPS, montaż, teren
+### F7. HTTPS, montaż prototypu, teren
+
+*Wymagania: F5 (F6 może iść równolegle); reverse proxy z certyfikatem na serwerze;
+płytka uniwersalna + podstawka DIP-28.*
 
 1. TLS: `AT+CSSLCFG="sslversion",1,3` + `AT+SHSSL` (start bez weryfikacji certyfikatu,
    docelowo CA przez `AT+CFSWFILE`); serwer za reverse proxy z Let's Encrypt.
-2. Płytka uniwersalna, obudowa, anteny z dala od elektroniki.
-3. ✔ **Kryterium:** poprawna trasa z przejazdu po mieście na mapie z `pozycje.csv`.
+2. Przeniesienie układu na płytkę uniwersalną, anteny z dala od elektroniki.
+3. ✔ **Kryterium:** raporty przychodzą po HTTPS + poprawna trasa z przejazdu
+   po mieście na mapie z `pozycje.csv`.
+
+### F8. Akumulator Li-Po
+
+*Wymagania: F6 (znany realny pobór prądu); Li-Po + TP4056 (są);
+do dokupienia: przetwornica step-up 3,7→5 V min. 2 A (np. MT3608 albo moduł 5 V/2 A).*
+
+1. Tor zasilania: ogniwo → TP4056 (ładowanie micro-USB) → step-up 5 V → HAT;
+   odczep 3,3 V (AMS1117) → AVR.
+2. Sprawdź zabezpieczenie ogniwa (przeładowanie/głębokie rozładowanie) — jeśli ogniwo
+   go nie ma, użyj modułu TP4056 w wersji z protection (DW01).
+3. Test szczytów transmisji: czy 5 V nie siada przy nadawaniu (kondensator przy
+   wejściu HAT-a).
+4. ✔ **Kryterium:** urządzenie pracuje przewidywalną liczbę dni na ogniwie
+   (policz z pomiarów F6; przy 980 mAh i raporcie co 10 min licz dni, nie tygodnie),
+   ładowanie przez USB bez rozbierania układu.
+5. **Decyzja przed F9:** czy czas pracy wystarcza? Jeśli nie — większe ogniwo
+   (2000–3000 mAh) albo rzadszy raport; to zmienia wymiary PCB i obudowy.
+
+### F9. Docelowa płytka drukowana (PCB)
+
+*Wymagania: F7+F8 ustabilizowane — schemat „zamrożony" (na PCB nie trafia nic,
+co nie przeżyło tygodnia na płytce uniwersalnej); KiCad; konto JLCPCB/PCBWay/Aisler.*
+
+1. **Decyzja architektoniczna:** zalecany wariant to **carrier board** — własna płytka
+   z ATmegą (DIP na podstawce albo TQFP), złączem goldpin pod cały HAT, sekcją
+   TP4056 + step-up + AMS1117, złączami baterii i ISP. Wariant z gołym modułem
+   SIM7000 na własnym PCB = projektowanie toru RF i zasilania 2 A — nie w pierwszej
+   iteracji.
+2. Schemat w KiCad 1:1 z działającym prototypem → layout (grube ścieżki 5 V/GND,
+   strefy masy) → DRC → gerbery.
+3. Zamówienie (min. 5 szt., 2 warstwy — rząd 30–60 zł z wysyłką) → montaż →
+   **testy regresji**: powtórz kryteria F5 i F6 na nowej płytce.
+4. ✔ **Kryterium:** katalog `pcb/` w repo (projekt KiCad + gerbery + BOM) i zmontowana
+   płytka z produkcji przechodząca te same testy co prototyp.
+
+### F10. Obudowa i wdrożenie
+
+*Wymagania: F9 (finalne wymiary płytki, baterii, anten); dostęp do drukarki 3D
+(własna/usługa).*
+
+1. Projekt w FreeCAD/Fusion/OpenSCAD: mocowanie płytki, komora baterii, prowadzenie
+   anten (GPS „widzi niebo" przez plastik — byle nie przez metal), dostęp do USB
+   ładowania, światłowód/otwór na diodę statusu.
+2. Wydruk → pasowanie → iteracja (zwykle 2–3 podejścia).
+3. Instalacja docelowa w aucie/rowerze.
+4. ✔ **Kryterium:** pliki STL/STEP w repo (`case/`) + zamknięte urządzenie po tygodniu
+   raportowania z normalnej eksploatacji.
 
 ## Moduły (do reużycia w przyszłych projektach)
 
