@@ -13,7 +13,8 @@
 void delaySec(uint8_t seconds) {
   while (seconds > 0) {
     // 1 000 000 cykli = 1s przy 1MHz (kalkulator petli opozniajacych)
-    asm volatile (
+    // __asm__ zamiast asm: avr-build kompiluje z -std=c11 (scisle ISO C)
+    __asm__ __volatile__ (
       "    ldi  r18, 6"   "\n"
       "    ldi  r19, 19"  "\n"
       "    ldi  r20, 174" "\n"
