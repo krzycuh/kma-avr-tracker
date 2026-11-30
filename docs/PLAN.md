@@ -52,7 +52,7 @@ co przy tych kwotach wychodzi taniej niż rozbijanie na Kamami/Mikrobot
 
 | Co | Ilość | Po co (faza) | ~Cena |
 |---|---|---|---|
-| Moduł INA219 (pomiar prądu/napięcia, I²C) | 1 | automatyczne pomiary poboru (F6) | 10–15 zł |
+| Moduł INA219 (pomiar prądu/napięcia, I²C) | 1 | automatyczne pomiary poboru (F6). **Uwaga:** w Botland tylko drogi oryginał Adafruit (~62 zł) — zamiennik kup w Mikrobot (~9 zł), sklep.msalamon.pl (~11 zł) albo na Allegro (~9–10 zł) | 9–11 zł |
 | Przetwornica step-up XL6009 lub dedykowany boost 5 V ≥2 A | 1–2 | Li-Po 3,7 V → 5 V dla HAT-a (F8); MT3608 to minimum — XL6009 ma większy zapas prądowy | 8–15 zł |
 | Moduł stabilizatora AMS1117-3.3 | 2 | zasilanie AVR poza RPi (F5/F6) | 4–8 zł |
 | Podstawka DIP-28 wąska (300 mil) | 2 | ATmega na płytce uniwersalnej i PCB (F7/F9) | 2–4 zł |
