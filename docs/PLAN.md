@@ -8,6 +8,71 @@ Projekt budowany z **modułów wielokrotnego użytku** — patrz sekcja „Modu�
 - Historia decyzji (SIM800L → SIM7000E, ATtiny2313 → ATmega328P): opisy commitów
   i sekcja „Dlaczego ta platforma" niżej.
 
+## Automatyzacja pracy (Claude Code na macOS + SSH do RPi)
+
+Model pracy: Claude Code działa lokalnie na Macu (repo, git, avr-gcc), a RPi jest
+zdalnym programatorem i stanowiskiem testowym (`avr-build <host> ...`). Jednorazowe
+usprawnienia, dzięki którym pętla „kompiluj → flash → test → popraw" działa bez
+udziału człowieka:
+
+1. **Multipleksowanie SSH** — w `~/.ssh/config` na Macu dla hosta RPi:
+   ```
+   Host rpi_local
+       ControlMaster auto
+       ControlPath ~/.ssh/cm-%r@%h:%p
+       ControlPersist 10m
+   ```
+   Dziesiątki wywołań `ssh`/`scp` w pętli flashowania łączą się natychmiast,
+   zamiast za każdym razem negocjować sesję od zera.
+2. **`sudo avrdude` bez hasła** — na RPi wpis w sudoers ograniczony do samego
+   avrdude (nie całego sudo): `sudo visudo -f /etc/sudoers.d/avrdude` →
+   `pi ALL=(ALL) NOPASSWD: /usr/bin/avrdude`. Bez tego każdy flash wisi
+   na prompt o hasło.
+3. **Symulator bez terminala** — symulator uruchamiany w `tmux` na RPi, a docelowo
+   (do zrobienia na początku F1) tryb skryptowy: scenariusz z pliku zamiast komend
+   z klawiatury, log do pliku, kod wyjścia = wynik asercji. Wtedy
+   „flash + scenariusz + werdykt" to jedno polecenie z Maca.
+4. **Pętla zwrotna diody statusu** — przewód z PD3 (pin 5 ATmegi) do wolnego GPIO
+   RPi (np. BCM 27): test w Pythonie sam stwierdza „po `+SHREQ: 200` dioda mrugnęła
+   3×", bez patrzenia na płytkę.
+5. **Automatyczny pomiar prądu (F6)** — moduł INA219 na I²C RPi, wpięty szeregowo
+   w zasilanie trackera: pomiary czuwania/szczytów czytane skryptem, zamiast
+   spisywania z multimetru.
+6. **Zasada „jedno okablowanie na fazę"** — przepinanie kabli to jedyny krok
+   wymagający człowieka, więc stanowisko każdej fazy projektujemy tak, żeby
+   w obrębie fazy niczego nie przepinać.
+
+## Zakupy uzupełniające
+
+Braki względem posiadanego sprzętu (lutownica, multimetr podstawowy, breadboard,
+przewody M-F, LED-y, rezystory, 100 nF, Li-Po 980 mAh, TP4056, FTDI — są).
+Wszystko poniżej jest dostępne w **Botland** — jedno zamówienie = jedna wysyłka,
+co przy tych kwotach wychodzi taniej niż rozbijanie na Kamami/Mikrobot
+(asortyment akcesoriów lutowniczych i modułów jest tam węższy). Ceny orientacyjne.
+
+| Co | Ilość | Po co (faza) | ~Cena |
+|---|---|---|---|
+| Moduł INA219 (pomiar prądu/napięcia, I²C) | 1 | automatyczne pomiary poboru (F6) | 10–15 zł |
+| Przetwornica step-up XL6009 lub dedykowany boost 5 V ≥2 A | 1–2 | Li-Po 3,7 V → 5 V dla HAT-a (F8); MT3608 to minimum — XL6009 ma większy zapas prądowy | 8–15 zł |
+| Moduł stabilizatora AMS1117-3.3 | 2 | zasilanie AVR poza RPi (F5/F6) | 4–8 zł |
+| Podstawka DIP-28 wąska (300 mil) | 2 | ATmega na płytce uniwersalnej i PCB (F7/F9) | 2–4 zł |
+| Płytka uniwersalna ~70×90 mm | 2–3 | montaż prototypu (F7) | 10–20 zł |
+| Listwy goldpin męskie + żeńskie 2,54 mm | po 2 | złącza na płytce uniwersalnej/PCB | 5–10 zł |
+| Przewody dupont F-F 20 cm | 1 kpl | goldpiny HAT-a ↔ goldpiny RPi/INA219 | 6–10 zł |
+| Kondensator elektrolityczny 470 µF/10 V | 2 | wejście 5 V HAT-a przy zasilaniu z przetwornicy (F8) | 2–4 zł |
+| **Lutowanie:** cyna Sn60Pb40 z topnikiem, 0,56–0,8 mm, 100 g | 1 | ołowiowa — łatwiejsza dla hobbysty niż bezołowiowa | 25–35 zł |
+| Trzecia ręka (z lupą) albo imadełko PCB | 1 | trzymanie płytki/przewodów (F7+) | 20–45 zł |
+| Plecionka rozlutowująca 2–2,5 mm | 1 | poprawki lutów | 6–10 zł |
+| Odsysacz cyny | 1 | demontaż elementów | 10–20 zł |
+| Topnik no-clean (pisak lub strzykawka) | 1 | trudniejsze luty, poprawki | 10–20 zł |
+| Czyścik mosiężny do grotów | 1 | o ile stacja go nie ma | 10–15 zł |
+| Rurki termokurczliwe (zestaw) | 1 | izolacja połączeń zasilania (F8/F10) | 10–15 zł |
+| Mata silikonowa lutownicza | 1 | opcjonalnie — chroni biurko, porządek na stanowisku | 20–30 zł |
+
+Razem rząd **160–250 zł** (większość to jednorazowe wyposażenie warsztatu, nie
+części projektu). Osobno, poza sklepem elektronicznym: **karta SIM z pakietem
+danych** (salon/kiosk operatora — jedyny zakup blokujący F4).
+
 ## Fazy projektu
 
 Każda faza kończy się **konkretnym deliverable** — czymś, co działa i co da się
