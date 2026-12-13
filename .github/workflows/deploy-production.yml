@@ -1,0 +1,104 @@
+name: Deploy to Production
+
+# Every merge to main publishes the :main image used by docker-compose.prod.yml.
+# Tests are not repeated here: PR CI already ran them on the merge result.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'server/**'
+      - '.github/workflows/deploy-production.yml'
+  release:
+    types: [published]
+  workflow_dispatch:
+
+# A newer push cancels an older build, so :main never ends up older than the branch
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  build-and-push:
+    name: Build and Push Docker Image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata for Server
+        id: meta-server
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}/server
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=ref,event=branch
+            type=sha
+
+      - name: Build and push Server image
+        uses: docker/build-push-action@v5
+        with:
+          context: ./server
+          push: true
+          platforms: linux/amd64,linux/arm64/v8
+          tags: ${{ steps.meta-server.outputs.tags }}
+          labels: ${{ steps.meta-server.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          build-args: |
+            BUILD_DATE=${{ steps.meta-server.outputs.created }}
+            VERSION=${{ github.ref_name }}
+
+  notify:
+    name: Notify
+    needs: build-and-push
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout notification action
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/actions
+
+      - name: Send ntfy notification
+        uses: ./.github/actions/ntfy
+        with:
+          url: ${{ secrets.NTFY_URL }}
+          topic: ${{ secrets.NTFY_TOPIC }}
+          token: ${{ secrets.NTFY_TOKEN }}
+          title: >-
+            ${{ needs.build-and-push.result == 'success' && 'KMA Tracker: obraz gotowy' || 'KMA Tracker: build nie powiódł się' }}
+          message: >-
+            ${{ needs.build-and-push.result == 'success' && 'Obraz w GHCR' || format('Wynik: {0}', needs.build-and-push.result) }}
+            – ${{ github.ref_name }} (${{ github.sha }}).
+            ${{ needs.build-and-push.result == 'success' && 'Na Pi: docker compose pull, potem up -d.' || '' }}
+          tags: >-
+            ${{ needs.build-and-push.result == 'success' && 'white_check_mark,package' || 'x,package' }}
+          priority: >-
+            ${{ needs.build-and-push.result == 'success' && '3' || '4' }}
+          click: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
