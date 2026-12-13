@@ -74,3 +74,6 @@ Thumbs.db
 
 TODO.md
 __pycache__/
+
+# avr-build output
+target/

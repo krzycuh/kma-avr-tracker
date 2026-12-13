@@ -52,10 +52,10 @@ int main(void) {
     PORTD |= (1 << PD2);    // dioda info: wysylamy AT i czekamy
     sendStringPgm(CMD_AT);
 
-    if (readLine()) {
-      if (responseContains_P(OK, sizeof(OK))) {
-        blinkOkDiode();     // "OK" odebrane - sukces
-      }
+    // waitFor_P zamiast pojedynczego readLine(): modem (i symulator) ma domyslnie
+    // wlaczone echo, wiec pierwsza linia odpowiedzi to powtorzone "AT", a "OK" jest druga
+    if (waitFor_P(OK, sizeof(OK), 1)) {
+      blinkOkDiode();       // "OK" odebrane - sukces
     }
     PORTD &= ~(1 << PD2);
 

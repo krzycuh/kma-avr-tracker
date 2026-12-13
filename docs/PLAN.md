@@ -13,19 +13,19 @@ Projekt budowany z **modułów wielokrotnego użytku** — patrz sekcja „Modu�
 Każda faza kończy się **konkretnym deliverable** — czymś, co działa i co da się
 pokazać/przetestować. Fazy F1–F3 nie wymagają żadnego nowego sprzętu.
 
-| Faza | Deliverable | Sprzęt | Status |
-|---|---|---|---|
-| F0 | środowisko: `avr-build` + programowanie z RPi, echo UART na ATtiny | RPi + ATtiny2313 | ✅ |
-| F1 | moduły `lib/uart.h`+`lib/at.h` działające na ATmega328P (`at-test.c` miga po OK z symulatora) | + ATmega328P | 🔶 (soft gotowy: `avr-build --mcu=`, czeka test na sprzęcie) |
-| F2 | pełny cykl trackera widoczny w symulatorze (raport z tokenem i pozycją) | jw. | ⬜ |
-| F3 | serwer REST przyjmujący raporty (curl → 200/403 + wpis CSV) | — (VPS/hosting) | ⬜ |
-| F4 | ręczny raport z prawdziwego modułu do serwera (minicom, bez AVR) | + SIM7000E HAT, karta SIM | ⬜ |
-| F5 | tracker end-to-end: AVR+HAT raportuje cyklicznie na serwer | jw. | ⬜ |
-| F6 | ≥24 h pracy na zasilaniu bateryjnym, zmierzony pobór prądu | + zasilanie | ⬜ |
-| F7 | HTTPS + montaż na płytce uniwersalnej + poprawna trasa z jazdy testowej | + płytka uniwersalna | ⬜ |
-| F8 | zasilanie z akumulatora Li-Po, ładowanie USB bez rozbierania | + step-up 5 V, (TP4056 i Li-Po są) | ⬜ |
-| F9 | docelowa płytka PCB z produkcji przechodząca testy prototypu | + produkcja PCB (JLCPCB/PCBWay) | ⬜ |
-| F10 | obudowa (druk 3D) + urządzenie zainstalowane docelowo | + druk 3D | ⬜ |
+| Faza | Deliverable                                                                                   | Sprzęt                             | Status |
+| ---- | --------------------------------------------------------------------------------------------- | ---------------------------------- | ------ |
+| F0   | środowisko: `avr-build` + programowanie z RPi, echo UART na ATtiny                            | RPi + ATtiny2313                   | ✅      |
+| F1   | moduły `lib/uart.h`+`lib/at.h` działające na ATmega328P (`at-test.c` miga po OK z symulatora) | + ATmega328P                       | ✅      |
+| F2   | pełny cykl trackera widoczny w symulatorze (raport z tokenem i pozycją)                       | jw.                                | ⬜      |
+| F3   | serwer REST przyjmujący raporty (curl → 200/403 + wpis CSV)                                   | — (VPS/hosting)                    | ⬜      |
+| F4   | ręczny raport z prawdziwego modułu do serwera (minicom, bez AVR)                              | + SIM7000E HAT, karta SIM          | ⬜      |
+| F5   | tracker end-to-end: AVR+HAT raportuje cyklicznie na serwer                                    | jw.                                | ⬜      |
+| F6   | ≥24 h pracy na zasilaniu bateryjnym, zmierzony pobór prądu                                    | + zasilanie                        | ⬜      |
+| F7   | HTTPS + montaż na płytce uniwersalnej + poprawna trasa z jazdy testowej                       | + płytka uniwersalna               | ⬜      |
+| F8   | zasilanie z akumulatora Li-Po, ładowanie USB bez rozbierania                                  | + step-up 5 V, (TP4056 i Li-Po są) | ⬜      |
+| F9   | docelowa płytka PCB z produkcji przechodząca testy prototypu                                  | + produkcja PCB (JLCPCB/PCBWay)    | ⬜      |
+| F10  | obudowa (druk 3D) + urządzenie zainstalowane docelowo                                         | + druk 3D                          | ⬜      |
 
 ### F1. Moduły bazowe na ATmega328P
 
