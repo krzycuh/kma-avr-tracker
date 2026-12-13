@@ -14,6 +14,9 @@
  * Opcjonalnie:
  *   SIM7000_PWR_BIT    - bit portu D sterujacy pinem PWR HAT-a (domyslnie PD4)
  *   GNSS_FIX_TIMEOUT_SEC - ile sekund czekac na fix GNSS (domyslnie 180)
+ *   SIM7000_ATTACH_RETRY_SEC - odstep miedzy pytaniami o attach (domyslnie 15)
+ *   SIM7000_ATTACH_MAX_TRIES - po ilu nieudanych probach tryb samolotowy (domyslnie 20)
+ *   SIM7000_FLIGHT_MIN       - ile minut w trybie samolotowym (domyslnie 30)
  *
  * Funkcje:
  *   sim7000TogglePower()  - impuls na pin PWR (wlacza/wylacza modul)
@@ -34,6 +37,18 @@
 #define GNSS_FIX_TIMEOUT_SEC 180
 #endif
 
+#ifndef SIM7000_ATTACH_RETRY_SEC
+#define SIM7000_ATTACH_RETRY_SEC 15
+#endif
+
+#ifndef SIM7000_ATTACH_MAX_TRIES
+#define SIM7000_ATTACH_MAX_TRIES 20
+#endif
+
+#ifndef SIM7000_FLIGHT_MIN
+#define SIM7000_FLIGHT_MIN 30
+#endif
+
 // ---------------------------------------------------------------------------------------------
 // Komendy AT i wzorce odpowiedzi SIM7000E - w pamieci FLASH (PROGMEM)
 // ---------------------------------------------------------------------------------------------
@@ -47,6 +62,7 @@ const char SAVECNF[] PROGMEM  = "AT&W\r\n";
 
 // Karta SIM
 const char SHOW_PIN[] PROGMEM            = "AT+CPIN?\r\n";
+const char ISCPIN[] PROGMEM              = "+CPIN:";
 const char PIN_IS_READY[] PROGMEM        = "+CPIN: READY";
 const char PIN_MUST_BE_ENTERED[] PROGMEM = "+CPIN: SIM PIN";
 const char ENTER_PIN[] PROGMEM           = "AT+CPIN=\"" SIM_PIN "\"\r\n";
@@ -57,6 +73,7 @@ const char SET_IOTMODE[] PROGMEM = "AT+CMNB=3\r\n";   // 3 = Cat-M i NB-IoT
 
 // Rejestracja/attach do sieci pakietowej (dziala i dla LTE-M, i dla 2G)
 const char SHOW_ATTACH[] PROGMEM = "AT+CGATT?\r\n";
+const char ISCGATT[] PROGMEM     = "+CGATT:";
 const char ISATTACHED[] PROGMEM  = "+CGATT: 1";
 
 // Tryb samolotowy - oszczedzanie baterii gdy brak zasiegu
@@ -85,6 +102,7 @@ const char ISCONNECTED[] PROGMEM = "+SHSTATE: 1";
 const char SHREQ_START[] PROGMEM = "AT+SHREQ=\"" API_PATH "?token=" API_TOKEN "&lat=";
 const char SHREQ_LON[] PROGMEM   = "&lon=";
 const char SHREQ_END[] PROGMEM   = "\",1\r\n";        // 1 = metoda GET
+const char ISSHREQ[] PROGMEM     = "+SHREQ:";
 const char ISHTTP200[] PROGMEM   = "+SHREQ: \"GET\",200";
 const char SHDISC[] PROGMEM      = "AT+SHDISC\r\n";
 #endif
@@ -126,7 +144,9 @@ uint8_t sim7000CheckAt(void) {
 uint8_t sim7000CheckPin(void) {
   while (1) {
     sendStringPgm(SHOW_PIN);
-    if (readLine()) {
+    // waitFor_P a nie readLine(): pierwsza linia bywa resztka nieodebranej odpowiedzi
+    // na poprzednia komende (np. echo ATE0), wlasciwa linia +CPIN: przychodzi po niej
+    if (waitFor_P(ISCPIN, sizeof(ISCPIN), 1)) {
       if (responseContains_P(PIN_IS_READY, sizeof(PIN_IS_READY))) return 1;
       if (responseContains_P(PIN_MUST_BE_ENTERED, sizeof(PIN_MUST_BE_ENTERED))) {
         sendStringPgm(ENTER_PIN);
@@ -143,14 +163,14 @@ uint8_t sim7000CheckAttach(void) {
   uint8_t attempts = 0, m;
   while (1) {
     sendStringPgm(SHOW_ATTACH);
-    if (readLine()) {
+    if (waitFor_P(ISCGATT, sizeof(ISCGATT), 1)) {   // pomin ewentualne resztki/URC przed +CGATT:
       if (responseContains_P(ISATTACHED, sizeof(ISATTACHED))) return 1;
     }
-    delaySec(15);
+    delaySec(SIM7000_ATTACH_RETRY_SEC);
     attempts++;
-    if (attempts >= 20) {
+    if (attempts >= SIM7000_ATTACH_MAX_TRIES) {
       sendStringPgm(FLIGHT_ON);
-      for (m = 0; m < 30; m++) {
+      for (m = 0; m < SIM7000_FLIGHT_MIN; m++) {
         delaySec(60);
       }
       sendStringPgm(FLIGHT_OFF);
@@ -239,9 +259,10 @@ uint8_t sim7000HttpGet(void) {
     sendStringPgm(SHREQ_LON);
     sendStringUart(longtitude);
     sendStringPgm(SHREQ_END);
-    // czekaj na URC +SHREQ: "GET",200,<dlugosc> - do ~40s
-    if (waitFor_P(ISHTTP200, sizeof(ISHTTP200), 8)) {
-      ok = 1;
+    // czekaj na URC +SHREQ: "GET",<kod>,<dlugosc> - do ~40s; kazdy kod HTTP konczy
+    // czekanie (przy bledzie serwera nie ma po co trzymac polaczenia), sukces to tylko 200
+    if (waitFor_P(ISSHREQ, sizeof(ISSHREQ), 8)) {
+      ok = responseContains_P(ISHTTP200, sizeof(ISHTTP200));
     }
     sendStringPgm(SHDISC);     // rozlacz klienta HTTP
     delaySec(1);

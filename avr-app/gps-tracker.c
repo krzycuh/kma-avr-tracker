@@ -50,6 +50,19 @@
 // Co ile minut wysylac raport pozycji
 #define REPORT_INTERVAL_MIN 10
 
+// Szybki test na symulatorze (uart-test/sim7000-simulator.py): odkomentuj, zeby skrocic
+// wszystkie czasy oczekiwania i przejsc scenariusze bledow w ok. 5 minut.
+// NIE zostawiaj wlaczonego w wersji na prawdziwy modul!
+// #define FAST_TEST
+
+#ifdef FAST_TEST
+#define REPORT_PAUSE_SEC         20   // przerwa miedzy raportami zamiast REPORT_INTERVAL_MIN
+#define GNSS_FIX_TIMEOUT_SEC     30   // zamiast 180 s czekania na fix
+#define SIM7000_ATTACH_RETRY_SEC  5   // zamiast 15 s miedzy pytaniami o siec
+#define SIM7000_ATTACH_MAX_TRIES  4   // zamiast 20 prob przed trybem samolotowym
+#define SIM7000_FLIGHT_MIN        1   // zamiast 30 min w trybie samolotowym
+#endif
+
 // Moduly reuzywalne (kolejnosc wazna: uart -> delay -> at -> sim7000)
 #include "lib/uart.h"
 #include "lib/delay.h"
@@ -120,8 +133,13 @@ int main(void) {
     }
     // brak fixu = pomin ten cykl (sprobujemy za REPORT_INTERVAL_MIN minut)
 
+#ifdef REPORT_PAUSE_SEC
+    (void)m;
+    delaySec(REPORT_PAUSE_SEC);
+#else
     for (m = 0; m < REPORT_INTERVAL_MIN; m++) {
       delaySec(60);
     }
+#endif
   }
 }
