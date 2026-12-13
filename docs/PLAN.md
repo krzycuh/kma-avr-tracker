@@ -17,7 +17,7 @@ pokazać/przetestować. Fazy F1–F3 nie wymagają żadnego nowego sprzętu.
 | ---- | --------------------------------------------------------------------------------------------- | ---------------------------------- | ------ |
 | F0   | środowisko: `avr-build` + programowanie z RPi, echo UART na ATtiny                            | RPi + ATtiny2313                   | ✅      |
 | F1   | moduły `lib/uart.h`+`lib/at.h` działające na ATmega328P (`at-test.c` miga po OK z symulatora) | + ATmega328P                       | ✅      |
-| F2   | pełny cykl trackera widoczny w symulatorze (raport z tokenem i pozycją)                       | jw.                                | ⬜      |
+| F2   | pełny cykl trackera widoczny w symulatorze (raport z tokenem i pozycją)                       | jw.                                | ✅      |
 | F3   | serwer REST przyjmujący raporty (curl → 200/403 + wpis CSV)                                   | — (VPS/hosting)                    | ⬜      |
 | F4   | ręczny raport z prawdziwego modułu do serwera (minicom, bez AVR)                              | + SIM7000E HAT, karta SIM          | ⬜      |
 | F5   | tracker end-to-end: AVR+HAT raportuje cyklicznie na serwer                                    | jw.                                | ⬜      |
@@ -46,7 +46,8 @@ każdy przyszły projekt AVR⇄modem.
 
 *Wymagania: F1.*
 
-1. Wgraj `avr-app/gps-tracker.c` (do szybkich testów skróć `REPORT_INTERVAL_MIN` do 1).
+1. Wgraj `avr-app/gps-tracker.c` (do szybkich testów odkomentuj `#define FAST_TEST` —
+   skraca wszystkie czasy oczekiwania, cały zestaw scenariuszy mieści się w ~5 min).
 2. Obserwuj sekwencję startową (AT → ATE0 → IPR → CPIN? → CNMP/CMNB → CGNSPWR → CGATT?),
    potem odpytywanie `AT+CGNSINF` (symulator daje fix po 3 zapytaniach) i raport.
 3. ✔ **Kryterium:** blok „RAPORT HTTP GET" z tokenem i `lat=52.237049 lon=21.017532`
