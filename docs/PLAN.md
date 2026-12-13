@@ -18,7 +18,7 @@ pokazać/przetestować. Fazy F1–F3 nie wymagają żadnego nowego sprzętu.
 | F0   | środowisko: `avr-build` + programowanie z RPi, echo UART na ATtiny                            | RPi + ATtiny2313                   | ✅      |
 | F1   | moduły `lib/uart.h`+`lib/at.h` działające na ATmega328P (`at-test.c` miga po OK z symulatora) | + ATmega328P                       | ✅      |
 | F2   | pełny cykl trackera widoczny w symulatorze (raport z tokenem i pozycją)                       | jw.                                | ✅      |
-| F3   | serwer REST przyjmujący raporty (curl → 200/403 + wpis CSV)                                   | — (VPS/hosting)                    | ⬜      |
+| F3   | serwer REST przyjmujący raporty (curl → 200/403 + wpis CSV)                                   | — (VPS/hosting)                    | ✅      |
 | F4   | ręczny raport z prawdziwego modułu do serwera (minicom, bez AVR)                              | + SIM7000E HAT, karta SIM          | ⬜      |
 | F5   | tracker end-to-end: AVR+HAT raportuje cyklicznie na serwer                                    | jw.                                | ⬜      |
 | F6   | ≥24 h pracy na zasilaniu bateryjnym, zmierzony pobór prądu                                    | + zasilanie                        | ⬜      |
