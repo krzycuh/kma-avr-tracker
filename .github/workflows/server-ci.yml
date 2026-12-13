@@ -1,0 +1,71 @@
+name: Server CI
+
+# Runs on pull requests only; after a merge, Deploy to Production builds the image.
+on:
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'server/**'
+      - '.github/workflows/server-ci.yml'
+
+jobs:
+  test:
+    name: Test and Build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run tests
+        run: python -m unittest discover -s server/tests -v
+
+      # Catches a broken Dockerfile before the merge; the image is not pushed
+      - name: Build Docker image
+        run: docker build -t kma-avr-tracker-server:ci server
+
+      - name: Smoke test the image
+        run: |
+          docker run -d --name smoke --read-only --cap-drop ALL -p 8080:8080 \
+            -e API_TOKEN=ci-token-0123456789abcdef kma-avr-tracker-server:ci
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            curl -fsS http://localhost:8080/health && break
+            sleep 1
+          done
+          test "$(curl -s -o /dev/null -w '%{http_code}' 'http://localhost:8080/api/location?token=ci-token-0123456789abcdef&lat=52.2&lon=21.0')" = 200
+          test "$(curl -s -o /dev/null -w '%{http_code}' 'http://localhost:8080/api/location?token=zly&lat=52.2&lon=21.0')" = 403
+          docker logs smoke
+
+  notify-failure:
+    name: Notify on failure
+    needs: test
+    if: failure()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout notification action
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/actions
+
+      - name: Send ntfy notification
+        uses: ./.github/actions/ntfy
+        with:
+          url: ${{ secrets.NTFY_URL }}
+          topic: ${{ secrets.NTFY_TOPIC }}
+          token: ${{ secrets.NTFY_TOKEN }}
+          title: 'KMA Tracker: Server CI nie przeszło'
+          message: >-
+            PR #${{ github.event.pull_request.number }}: ${{ github.event.pull_request.title }}
+          tags: x
+          priority: '4'
+          click: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

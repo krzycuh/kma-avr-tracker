@@ -60,10 +60,14 @@ Tabela zależności i pomysły reużycia: [docs/PLAN.md](docs/PLAN.md) → „Mo
 ### uart-request-test.py / uart-receiver-test.py — testy UART
 - Proste skrypty do testów echa i odbioru danych z AVR.
 
-## Serwer (`server-test/`)
+## Serwer (`server/`)
 
-### location-server.py — przykładowy endpoint REST
-- Czysty Python (stdlib): `GET /api/location?token=...&lat=...&lon=...` → walidacja
-  tokenu (403 przy złym), dopisanie pozycji z timestampem do CSV, link do Google Maps.
-- Uruchomienie: `python3 server-test/location-server.py --port 8080 --token twoj-token`.
-- Musi być osiągalny z publicznego internetu — opcje w [docs/PLAN.md](docs/PLAN.md) (M3).
+Prosty serwer REST w czystym Pythonie (stdlib), wdrażany jak kma-larder (obraz Docker z GitHub Actions
+w GHCR + `docker-compose.prod.yml`) — instrukcja: [prod-deploy.md](prod-deploy.md).
+
+- `GET /api/location?token=...&lat=...&lon=...` — raport z urządzenia: walidacja tokenu (403 przy złym)
+  i współrzędnych (400), dopisanie pozycji z czasem UTC do `positions.csv`, odpowiedź `200 OK`.
+- `GET /` — mapa (Leaflet + OpenStreetMap) z trasą i ostatnią pozycją, za hasłem (HTTP Basic, tylko HTTPS).
+- `GET /api/positions` — ostatnie pozycje jako JSON (to samo hasło), `GET /health` — healthcheck.
+- Lokalnie: `API_TOKEN=$(openssl rand -hex 16) VIEW_PASSWORD=test python3 server/app/location_server.py`,
+  testy: `python3 -m unittest discover -s server/tests`.

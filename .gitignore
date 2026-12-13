@@ -77,3 +77,8 @@ __pycache__/
 
 # avr-build output
 target/
+
+# Server deployment
+.env.production
+/data/
+server/data/

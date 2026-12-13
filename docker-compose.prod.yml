@@ -1,0 +1,34 @@
+# Explicit project name, so this stack doesn't merge with other compose projects kept in the same directory
+name: kma-avr-tracker
+
+services:
+  # Tracker server: device reports (/api/location), CSV storage, map behind Basic auth
+  server:
+    image: ghcr.io/krzycuh/kma-avr-tracker/server:${VERSION:-main}
+    container_name: kmatracker-server-prod
+    restart: unless-stopped
+    user: "${PUID:-1000}:${PGID:-1000}"
+    environment:
+      API_TOKEN: ${API_TOKEN:?set API_TOKEN in .env.production}
+      VIEW_USER: ${VIEW_USER:-tracker}
+      VIEW_PASSWORD: ${VIEW_PASSWORD:-}
+      TZ: Europe/Warsaw
+    ports:
+      - "${SERVER_PORT:-8040}:8080"
+    volumes:
+      - ${DATA_PATH:-./data}:/data
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"

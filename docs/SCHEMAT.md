@@ -36,7 +36,7 @@ flowchart LR
     PD4 -->|impuls włączający| PWR
     HAT ===|antena LTE| NET((sieć LTE-M /<br/>NB-IoT / 2G))
     SAT((satelity GNSS)) -.->|antena GPS| HAT
-    NET --> SRV[serwer REST<br/>location-server.py<br/>pozycje.csv]
+    NET --> SRV[serwer REST<br/>server/<br/>positions.csv]
 ```
 
 Do tego wspólna masa: AVR ↔ HAT ↔ zasilanie. Szczegóły pin-po-pinie niżej.

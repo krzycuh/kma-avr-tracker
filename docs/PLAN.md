@@ -60,13 +60,17 @@ każdy przyszły projekt AVR⇄modem.
 *Wymagania: maszyna osiągalna z publicznego internetu (niezależna od F1–F2,
 można robić równolegle).*
 
-1. Uruchom `server-test/location-server.py` na maszynie z publicznym adresem
-   (VPS, darmowy tier chmury, domowy serwer z przekierowaniem portu; do pierwszych
-   prób wystarczy [webhook.site](https://webhook.site)).
-2. Token: `openssl rand -hex 16` → do serwera (`--token`) i do `gps-tracker.c`
-   (`API_TOKEN`); ustaw `API_SERVER`/`API_PATH`.
-3. ✔ **Kryterium:** `curl` z dobrym tokenem → `200 OK` + wpis w `pozycje.csv`;
-   zły token → `403`.
+Serwer jest w `server/` (Python bez zależności, zapis do CSV, mapa za hasłem) i wdraża
+się jak kma-larder: obraz z GitHub Actions w GHCR + `docker-compose.prod.yml` na Pi.
+
+1. Zmerguj `server/` do `main` — workflow „Deploy to Production" zbuduje obraz.
+2. Wdróż na Pi wg [prod-deploy.md](../prod-deploy.md): `API_TOKEN` (`openssl rand -hex 16`)
+   i `VIEW_PASSWORD` w `.env.production`, potem `docker compose ... up -d`.
+3. Wystaw do internetu i sprawdź, że `/api/location` odpowiada po **czystym HTTP**
+   (bez przekierowania na HTTPS) — patrz prod-deploy.md → „Wystawienie do internetu".
+4. Ten sam token wpisz do `gps-tracker.c` (`API_TOKEN`); ustaw `API_SERVER`/`API_PATH`.
+5. ✔ **Kryterium:** `curl` z publicznego adresu z dobrym tokenem → `200 OK` + wpis
+   w `positions.csv` + punkt na mapie; zły token → `403`.
 
 ### F4. Prawdziwy moduł bez AVR
 
@@ -79,7 +83,7 @@ antena GPS przy oknie; minicom po USB albo przez FTDI (zworka 3,3 V!).*
    `AT+SHREQ=...` — czyli zrób „ręcznie" dokładnie to, co zrobi AVR.
 4. Sprawdź LTE-M na karcie Orange: `AT+CNMP=38` + `AT+CMNB=1` → `AT+CEREG?`/`AT+COPS?`;
    wróć do `AT+CNMP=2` (auto — w razie czego moduł zejdzie na 2G).
-5. ✔ **Kryterium:** wpis z prawdziwymi współrzędnymi w `pozycje.csv` + notatka
+5. ✔ **Kryterium:** wpis z prawdziwymi współrzędnymi w `positions.csv` + notatka
    (APN, tryb sieci, czas do fixu) — zapisz ją w `docs/NOTATKI.md`.
 
 ### F5. Integracja
@@ -90,7 +94,7 @@ wpisane do gps-tracker.c).*
 1. ATmega ↔ goldpiny HAT-a wg [SCHEMAT.md](SCHEMAT.md) §2 (UART na krzyż, PD4→PWR,
    wspólna masa; HAT z 5 V, AVR z 3,3 V).
 2. Wgraj `gps-tracker.c` z docelowym APN/URL-em/tokenem.
-3. ✔ **Kryterium:** nowy wpis w `pozycje.csv` co `REPORT_INTERVAL_MIN` minut.
+3. ✔ **Kryterium:** nowy wpis w `positions.csv` co `REPORT_INTERVAL_MIN` minut.
    Testy odporności: odłącz antenę GPS (cykle pomijane), zatrzymaj serwer (brak
    mignięć), przywróć — samo wraca bez restartu.
 
@@ -114,7 +118,7 @@ płytka uniwersalna + podstawka DIP-28.*
    docelowo CA przez `AT+CFSWFILE`); serwer za reverse proxy z Let's Encrypt.
 2. Przeniesienie układu na płytkę uniwersalną, anteny z dala od elektroniki.
 3. ✔ **Kryterium:** raporty przychodzą po HTTPS + poprawna trasa z przejazdu
-   po mieście na mapie z `pozycje.csv`.
+   po mieście na mapie z `positions.csv`.
 
 ### F8. Akumulator Li-Po
 
@@ -176,7 +180,7 @@ definiuje `#define`-y konfiguracyjne i włącza tylko to, czego potrzebuje
 | `lib/at.h` | `readLine()`, `waitFor_P()`, szukanie wzorców | uart | dowolny modem AT (SIM7000/SIM800/ESP-AT) |
 | `lib/sim7000.h` | sterownik SIM7000: PWRKEY, PIN, attach, GNSS, HTTP | uart+delay+at | projekty z SIM7000/7070 |
 | `uart-test/sim7000-simulator.py` | atrapa modułu na porcie RPi | pyserial | testy każdego firmware'u AT bez sprzętu |
-| `server-test/location-server.py` | endpoint REST z tokenem i logiem CSV | stdlib | dowolny mały logger IoT |
+| `server/` | endpoint REST z tokenem, log CSV, mapa (Leaflet), obraz Docker | stdlib | dowolny mały logger IoT |
 
 Aplikacje: `at-test.c` (uart+at) i `gps-tracker.c` (wszystkie moduły) — wzorzec,
 jak składać kolejne.
@@ -200,5 +204,5 @@ jak składać kolejne.
 - wysyłka ostatniej znanej pozycji przy braku fixu (flaga „stale"),
 - buforowanie pozycji przy braku sieci, dosyłanie paczką,
 - watchdog sprzętowy ATmegi,
-- strona z mapą nad `pozycje.csv` (Leaflet + OpenStreetMap),
+- strona z mapą nad `positions.csv` (Leaflet + OpenStreetMap),
 - miniaturyzacja: goły moduł SIM7000 na własnym PCB (wymaga projektu RF i zasilania).
