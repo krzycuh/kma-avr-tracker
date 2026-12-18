@@ -57,6 +57,12 @@ Tabela zależności i pomysły reużycia: [docs/PLAN.md](docs/PLAN.md) → „Mo
   test całego `gps-tracker.c` bez fizycznego HAT-a.
 - Komendy interaktywne: `nofix`/`fix`, `noreg`/`reg`, `httpfail`, `quit`.
 
+### modem-at.py — komendy AT do prawdziwego modułu
+- Wysyła komendy AT do HAT-a podłączonego po USB i wypisuje odpowiedzi oraz komunikaty URC
+  (faza F4: ręczne przejście dialogu firmware'u); sam znajduje port modemu.
+- Adres serwera i token podstawia z pliku `~/avr-projects/tracker.env` i maskuje token na ekranie.
+- Wyniki testów: [docs/NOTATKI.md](docs/NOTATKI.md).
+
 ### uart-request-test.py / uart-receiver-test.py — testy UART
 - Proste skrypty do testów echa i odbioru danych z AVR.
 
