@@ -13,6 +13,7 @@
  *     (stala predkosc 9600, echo off, PIN, tryb sieci LTE-M/NB-IoT/GSM auto),
  *     wlacza odbiornik GNSS i czeka na zalogowanie do sieci (AT+CGATT?).
  *  2. Co REPORT_INTERVAL_MIN minut:
+ *     - sprawdza, ze modem odpowiada, i (ponownie) wlacza GNSS - odpornosc na restart modemu,
  *     - pyta GNSS o pozycje (AT+CGNSINF) az bedzie fix (do ~3 min),
  *     - wysyla HTTP GET: API_SERVER API_PATH?token=API_TOKEN&lat=<szer>&lon=<dlug>
  *     - po odpowiedzi HTTP 200 miga dioda na PD3,
@@ -37,18 +38,39 @@
 #include <util/delay.h>
 
 // *********************************************************************************************
-// KONFIGURACJA - dostosuj do swojej karty SIM, operatora i serwera
+// KONFIGURACJA
+// Prawdziwe wartosci (adres serwera, token, PIN) trzymaj w avr-app/config.local.h - ten plik
+// jest w .gitignore, wiec token nie trafi do repozytorium. Wzor: config.local.h.example.
+// Ponizej sa tylko wartosci domyslne dla tego, czego config.local.h nie ustawi.
 // *********************************************************************************************
+#if defined(__has_include)
+#if __has_include("config.local.h")
+#include "config.local.h"
+#endif
+#endif
+
+#ifndef SIM_PIN
 #define SIM_PIN   "1111"       // kod PIN karty SIM (uzywany tylko gdy karta go wymaga)
+#endif
+#ifndef APN
 #define APN       "internet"   // APN operatora (np. "internet" dla Orange PL)
+#endif
 
 // Serwer REST - MUSI byc http:// (HTTPS to osobny etap - patrz docs/PLAN.md)
-#define API_SERVER "http://example.com:8080"   // bazowy adres: protokol + host + port
+#ifndef API_SERVER
+#define API_SERVER "http://example.com:8080"   // bazowy adres: protokol + host (+ port)
+#endif
+#ifndef API_PATH
 #define API_PATH   "/api/location"             // sciezka endpointu
+#endif
+#ifndef API_TOKEN
 #define API_TOKEN  "twoj-tajny-token"
+#endif
 
 // Co ile minut wysylac raport pozycji
+#ifndef REPORT_INTERVAL_MIN
 #define REPORT_INTERVAL_MIN 10
+#endif
 
 // Szybki test na symulatorze (uart-test/sim7000-simulator.py): odkomentuj, zeby skrocic
 // wszystkie czasy oczekiwania i przejsc scenariusze bledow w ok. 5 minut.
@@ -123,6 +145,14 @@ int main(void) {
 
   // petla glowna: raport pozycji co REPORT_INTERVAL_MIN minut
   while (1) {
+
+    // Modem mogl sie w miedzyczasie zrestartowac (np. spadek zasilania) - wtedy ma z powrotem
+    // wlaczone echo i WYLACZONY odbiornik GNSS. Dlatego na poczatku kazdego cyklu sprawdzamy,
+    // ze odpowiada (w razie ciszy: impuls PWR), i ponownie wlaczamy GNSS; gdy GNSS juz dziala,
+    // komenda niczego nie zmienia.
+    sim7000CheckAt();
+    sendStringPgm(GNSS_ON);
+    delaySec(1);
 
     if (sim7000GetGnssFix()) {
       // jest pozycja - upewnij sie ze siec jest, wyslij raport

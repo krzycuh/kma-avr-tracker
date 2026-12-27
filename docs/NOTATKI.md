@@ -71,3 +71,54 @@ jedyne gwintowane gniazdo płytki to LTE.
 - `+APP PDP: ACTIVE` i `+SHREQ:` przychodzą bardzo szybko po `OK`; firmware czyta linie
   w sposób ciągły (`waitFor_P`), więc ich nie zgubi.
 - `AT+SHCONN` trwa ~1 s (firmware czeka 5 s).
+
+## 2026-12-27: F5, ATmega328P + HAT (integracja)
+
+### Połączenie
+
+HAT zasilany z USB (RPi albo ładowarka), ATmega z 3,3 V RPi. UART przez gniazdo 40-pin HAT-a:
+
+| HAT (gniazdo 40-pin) | ATmega328P |
+|---|---|
+| pin 10 (TXD modułu) | pin 2 (PD0/RXD) |
+| pin 8 (RXD modułu) | pin 3 (PD1/TXD) |
+| pin 6 (GND) | GND |
+
+- Piny 2 i 4 gniazda to 5 V. Kontrola multimetrem przed podłączeniem: kolejno 5 V, 5 V, 0 V, 3,3 V, 3,3 V
+  (piny 2, 4, 6, 8, 10).
+- Te same sygnały są na polach lutowniczych `5V GND RXD TXD DTR PWR`.
+- HAT ma własny stabilizator 3,3 V dla linii UART (konwerter na tranzystorach), nie trzeba mu podawać 3,3 V.
+- Moduł startuje sam po podaniu zasilania (linia PWR jest na płytce podciągnięta), więc PD4 → PWR
+  nie jest podłączone.
+- Podsłuch: RXD RPi (GPIO15) na linii TXD ATmegi pokazuje komendy wysyłane do modemu. TXD RPi (GPIO14)
+  musi być odłączone od pinu 2 ATmegi.
+- UART modułu ustawiony na stałe 9600 bps (`AT+IPR=9600`).
+
+### Wyniki
+
+- Raporty cykliczne: przy `REPORT_INTERVAL_MIN 2` nowy wpis co ok. 2 min 10 s; dioda PD3 miga po każdym.
+- Sama wysyłka (od `AT+CGATT?` do `AT+CNACT=0`) trwa ok. 6–7 s.
+
+### Testy odporności (modem psuty przez USB, ATmega podsłuchiwana)
+
+| Scenariusz | Wynik |
+|---|---|
+| Restart modemu w czasie przerwy (`AT+CFUN=1,1`), 2 próby | raport w pierwszym cyklu po restarcie, bez resetu ATmegi |
+| Brak fixu (GNSS wyłączony na starcie cyklu) | 36 pytań `AT+CGNSINF`, cykl pominięty (bez `CNACT`/`SHREQ`); w następnym cyklu raport po 11 s |
+| Brak sieci (`AT+CFUN=4`), potem powrót | `AT+CGATT?` co 15 s bez raportu; raport 24 s po przywróceniu sieci |
+
+Przy wyłączonym odbiorniku GNSS okno 36 pytań trwało ok. 5 min zamiast 3 (modem odpowiada wtedy wolniej).
+
+### Poprawki firmware'u z tej fazy
+
+- Na początku każdego cyklu: sprawdzenie, że modem odpowiada, `ATE0` i ponowne `AT+CGNSPWR=1`.
+  Po restarcie modem ma wyłączony GNSS; bez tego raporty ustawały do resetu ATmegi.
+- Po `AT+SHCONN` firmware czeka na wynik komendy (do ok. 30 s) zamiast stałych 5 s. Wcześniej w jednej z dwóch
+  prób pierwszy cykl po restarcie modemu łapał fix, ale nie wysyłał raportu (połączenie z serwerem nie było
+  gotowe w chwili pytania o stan). Przyczyna nie została potwierdzona od strony modemu; po zmianie 2/2 próby
+  przeszły w pierwszym cyklu.
+- Adres serwera i token są w `avr-app/config.local.h` (poza gitem).
+
+### Do zrobienia ręcznie
+
+- Fizyczne odłączenie anteny GPS i zatrzymanie serwera na kilka minut (kryterium F5).
