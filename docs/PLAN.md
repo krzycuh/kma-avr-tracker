@@ -19,13 +19,14 @@ pokazać/przetestować. Fazy F1–F3 nie wymagają żadnego nowego sprzętu.
 | F1   | moduły `lib/uart.h`+`lib/at.h` działające na ATmega328P (`at-test.c` miga po OK z symulatora) | + ATmega328P                       | ✅      |
 | F2   | pełny cykl trackera widoczny w symulatorze (raport z tokenem i pozycją)                       | jw.                                | ✅      |
 | F3   | serwer REST przyjmujący raporty (curl → 200/403 + wpis CSV)                                   | — (VPS/hosting)                    | ✅      |
-| F4   | ręczny raport z prawdziwego modułu do serwera (minicom, bez AVR)                              | + SIM7000E HAT, karta SIM          | ⬜      |
-| F5   | tracker end-to-end: AVR+HAT raportuje cyklicznie na serwer                                    | jw.                                | ⬜      |
+| F4   | ręczny raport z prawdziwego modułu do serwera (minicom, bez AVR)                              | + SIM7000E HAT, karta SIM          | ✅      |
+| F5   | tracker end-to-end: AVR+HAT raportuje cyklicznie na serwer                                    | jw.                                | ✅      |
 | F6   | ≥24 h pracy na zasilaniu bateryjnym, zmierzony pobór prądu                                    | + zasilanie                        | ⬜      |
 | F7   | HTTPS + montaż na płytce uniwersalnej + poprawna trasa z jazdy testowej                       | + płytka uniwersalna               | ⬜      |
 | F8   | zasilanie z akumulatora Li-Po, ładowanie USB bez rozbierania                                  | + step-up 5 V, (TP4056 i Li-Po są) | ⬜      |
 | F9   | docelowa płytka PCB z produkcji przechodząca testy prototypu                                  | + produkcja PCB (JLCPCB/PCBWay)    | ⬜      |
 | F10  | obudowa (druk 3D) + urządzenie zainstalowane docelowo                                         | + druk 3D                          | ⬜      |
+| F11  | zdalna konfiguracja z serwera i raportowanie błędów urządzenia                                | —                                  | ⬜      |
 
 ### F1. Moduły bazowe na ATmega328P
 
@@ -166,6 +167,28 @@ co nie przeżyło tygodnia na płytce uniwersalnej); KiCad; konto JLCPCB/PCBWay/
 3. Instalacja docelowa w aucie/rowerze.
 4. ✔ **Kryterium:** pliki STL/STEP w repo (`case/`) + zamknięte urządzenie po tygodniu
    raportowania z normalnej eksploatacji.
+
+### F11. Zdalna konfiguracja i raportowanie błędów
+
+*Wymagania: F5 (działający tracker); najlepiej po F6, gdy znany jest koszt energetyczny
+każdej dodatkowej transmisji.*
+
+Dwa powiązane tematy, najpierw analiza potrzeb, potem wykonanie:
+
+1. **Analiza:** co ma być ustawiane zdalnie (odstęp raportów, czas czekania na fix, tryb
+   oszczędzania energii?) i jakie błędy chcemy widzieć na serwerze (brak fixu, brak sieci,
+   błąd HTTP, restart modemu, restart ATmegi, niskie napięcie baterii).
+2. **Konfiguracja z serwera:** serwer zwraca ustawienia w treści odpowiedzi na raport
+   (np. `OK i=10`), firmware czyta ją (`AT+SHREAD`), waliduje zakresy i zapisuje w EEPROM;
+   panel serwera dostaje formularz ustawień. Urządzenie nie nasłuchuje, więc zmiana wchodzi
+   przy najbliższym raporcie.
+3. **Raportowanie błędów:** dodatkowe parametry raportu (np. kod ostatniego błędu, liczba
+   pominiętych cykli od poprzedniego raportu, siła sygnału, napięcie baterii) zapisywane
+   przez serwer; raport „żyję" bez pozycji, gdy nie ma fixu; alarm (ntfy) po stronie serwera,
+   gdy urządzenie milczy dłużej niż N odstępów — tylko tak da się wykryć brak zasilania
+   i brak sieci.
+4. ✔ **Kryterium:** zmiana odstępu raportów w panelu działa bez wgrywania firmware'u
+   i przeżywa restart urządzenia; na serwerze widać przyczynę każdej przerwy w raportach.
 
 ## Moduły (do reużycia w przyszłych projektach)
 

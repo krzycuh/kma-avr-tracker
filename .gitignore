@@ -82,3 +82,6 @@ target/
 .env.production
 /data/
 server/data/
+
+# Local firmware config with the real server address and token
+avr-app/config.local.h

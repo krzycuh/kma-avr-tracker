@@ -1,0 +1,11 @@
+// Wzor lokalnej konfiguracji trackera. Skopiuj jako config.local.h (plik jest w .gitignore)
+// i wpisz prawdziwe wartosci. Wszystko, czego tu nie zdefiniujesz, bierze wartosc domyslna
+// z gps-tracker.c.
+
+#define API_SERVER "http://twoja-domena"   // http://, bez portu i bez ukosnika na koncu
+#define API_PATH   "/api/location"
+#define API_TOKEN  "token-z-.env.production-serwera"
+
+// #define APN "internet"
+// #define SIM_PIN "1111"
+// #define REPORT_INTERVAL_MIN 10

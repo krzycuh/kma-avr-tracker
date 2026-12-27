@@ -249,8 +249,11 @@ uint8_t sim7000HttpGet(void) {
   delaySec(1);
   sendStringPgm(SHCONF_HL);
   delaySec(1);
-  sendStringPgm(SHCONN);       // nawiazanie polaczenia TCP - moze potrwac kilka sekund
-  delaySec(5);
+  // Nawiazanie polaczenia TCP: zwykle ~1 s, ale po restarcie modemu albo przy slabym zasiegu
+  // bywa dluzej. Czekamy na wynik komendy (do ~30 s) zamiast odliczac stale 5 s - wczesniej
+  // pytanie o stan potrafilo pasc, zanim polaczenie bylo gotowe, i caly raport przepadal.
+  sendStringPgm(SHCONN);
+  waitFor_P(ISOK, sizeof(ISOK), 6);
   sendStringPgm(SHSTATE);
   if (waitFor_P(ISCONNECTED, sizeof(ISCONNECTED), 2)) {
     // GET API_PATH?token=...&lat=<szer>&lon=<dlug>
