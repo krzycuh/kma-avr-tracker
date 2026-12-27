@@ -63,6 +63,15 @@ Tabela zależności i pomysły reużycia: [docs/PLAN.md](docs/PLAN.md) → „Mo
 - Adres serwera i token podstawia z pliku `~/avr-projects/tracker.env` i maskuje token na ekranie.
 - Wyniki testów: [docs/NOTATKI.md](docs/NOTATKI.md).
 
+### gnss-signal.py — siła sygnału GNSS na żywo
+- Co sekundę wypisuje, ile satelitów odbiornik słyszy, poziom najsilniejszych i czy jest fix —
+  do szukania najlepszego położenia anteny GPS (HAT po USB, `Ctrl+C` kończy).
+
+### gnss-satellites.py — lista satelitów
+- Jednorazowo wypisuje wszystkie satelity widziane przez odbiornik: system, siła sygnału, czy użyty
+  do pozycji, kierunek na niebie i przybliżone miejsce na Ziemi, nad którym satelita akurat jest
+  (najbliższe duże miasto albo akwen z listy wbudowanej w skrypt, bez internetu).
+
 ### uart-request-test.py / uart-receiver-test.py — testy UART
 - Proste skrypty do testów echa i odbioru danych z AVR.
 
